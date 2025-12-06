@@ -97,12 +97,13 @@ button:active { transform: scale(0.95); }
   margin-top: 10px;
 }
 
-/* Popup result box */
+/* ---- FIXED POPUP BOX ---- */
 #resultBox {
-  position: relative;         
-  display: inline-block;      
-  margin: 15px auto 0 auto;   
-  padding: 15px 25px;         
+  position: relative;
+  display: inline-block;
+  width: auto;
+  margin: 15px auto 0 auto;
+  padding: 6px 10px;
   background: #ffe79c;
   border: 2px solid #333;
   border-radius: 10px;
@@ -111,9 +112,13 @@ button:active { transform: scale(0.95); }
   text-align: center;
   opacity: 0;
   transition: opacity 0.4s ease;
-  min-width: 120px;           
-  max-width: 220px;           
-  word-wrap: break-word;      
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#resultBox.visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 @media (max-width: 480px) {
@@ -128,7 +133,7 @@ button:active { transform: scale(0.95); }
 <div id="pageContainer" style="width:100%; text-align:center;">
   <h1 style="text-align:center; margin:5px 0 20px 0;">
   Cake Candle Number Spinner
-</h1><br>
+  </h1><br>
 
   <div id="mainContainer" style="display:flex; gap:20px; flex-wrap:wrap; justify-content:center; text-align:center;">
     <div id="leftZone">
@@ -136,7 +141,6 @@ button:active { transform: scale(0.95); }
         <input id="candleInput" type="number" placeholder="Enter number of candles">
         <button id="startBtn">Start</button>
         <button id="resetBtn">Reset</button>
-        <button id="spinButton">Spin</button>
       </div><br>
 
       <h3>Cake Candles</h3>
@@ -145,9 +149,13 @@ button:active { transform: scale(0.95); }
 
     <div id="rightZone"><br><br><br>
       <h3>Spin Wheel</h3>
+
       <canvas id="wheelCanvas" width="350" height="350"></canvas>
 
-      <button id="removeBtn" style="margin-top:15px;">Remove Selected No</button>
+      <div style="margin-top:25px; display:flex; flex-direction:row; gap:20px; justify-content:center;">
+        <button id="spinButton">Spin</button>
+        <button id="removeBtn">Remove Selected No</button>
+      </div>
     </div>
   </div>
 
@@ -211,7 +219,7 @@ function generateCandles(N) {
   }
 }
 
-// Draw Wheel + STATIONARY POINTER with Highlight Glow
+// Draw Wheel
 function drawWheel() {
   const total = numbers.length;
   const arc = (2 * Math.PI) / total;
@@ -222,16 +230,14 @@ function drawWheel() {
     const startAngle = angle + i * arc;
     const endAngle = startAngle + arc;
 
-    // Highlight slice under pointer
     if (i === highlightIndex) {
-      ctx.fillStyle = "#ffdd88"; 
+      ctx.fillStyle = "#ffdd88";
       ctx.beginPath();
       ctx.moveTo(175, 175);
-      ctx.arc(175, 175, 175, startAngle, endAngle); // slightly bigger
+      ctx.arc(175, 175, 175, startAngle, endAngle);
       ctx.closePath();
       ctx.fill();
 
-      // glowing outline
       ctx.save();
       ctx.strokeStyle = "#ff4444";
       ctx.lineWidth = 4;
@@ -247,35 +253,31 @@ function drawWheel() {
       ctx.closePath();
       ctx.fill();
 
-      // regular outline
       ctx.strokeStyle = "#333";
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
-    // Text
     ctx.save();
     ctx.translate(175, 175);
     ctx.rotate(startAngle + arc / 2);
     ctx.textAlign = "right";
-    ctx.fillStyle = (i === highlightIndex) ? "#ff4444" : "#000"; // selected number in red
+    ctx.fillStyle = (i === highlightIndex) ? "#ff4444" : "#000";
     ctx.font = "20px Arial";
     ctx.fillText(numbers[i], 150, 10);
     ctx.restore();
   }
 
-  // ---- STATIONARY POINTER (shorter) with glow ----
   ctx.save();
-  ctx.translate(175, 175); // center
-
+  ctx.translate(175, 175);
   ctx.fillStyle = "#ff4444";
   ctx.shadowColor = "#ff4444";
   ctx.shadowBlur = 10;
   ctx.beginPath();
-  ctx.moveTo(0, 0);       // base at center
-  ctx.lineTo(-8, -120);   // left
-  ctx.lineTo(0, -140);    // tip outward
-  ctx.lineTo(8, -120);    // right
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-8, -120);
+  ctx.lineTo(0, -140);
+  ctx.lineTo(8, -120);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -311,7 +313,6 @@ function animateSpin() {
   requestAnimationFrame(animateSpin);
 }
 
-// Correctly select number under stationary pointer
 function stopWheel() {
   const total = numbers.length;
   const arc = (2 * Math.PI) / total;
@@ -322,9 +323,19 @@ function stopWheel() {
   let index = Math.floor(pointerAngle / arc) % numbers.length;
 
   selectedNumber = numbers[index];
-  highlightIndex = index; // Highlight this slice
+  highlightIndex = index;
   drawWheel();
   showResult(selectedNumber);
+}
+
+// ----- FIXED POPUP -----
+function showResult(num) {
+  resultBox.textContent = "Selected Number: " + num;
+  resultBox.classList.add("visible");
+}
+
+function hideResult() {
+  resultBox.classList.remove("visible");
 }
 
 // Remove selected number
@@ -344,18 +355,6 @@ document.getElementById("removeBtn").onclick = () => {
   highlightIndex = null;
   drawWheel();
 };
-
-// Popup result
-function showResult(num) {
-  resultBox.innerText = "Selected Number: " + num;
-  resultBox.style.display = "block";
-  setTimeout(() => resultBox.style.opacity = 1, 50);
-}
-
-function hideResult() {
-  resultBox.style.opacity = 0;
-  setTimeout(() => resultBox.style.display = "none", 400);
-}
 </script>
 
 </body>
