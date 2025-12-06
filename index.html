@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cake Candle Number Spinner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  padding: 15px;
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  background-color: rgb(249, 249, 217);
+}
+
+#leftZone, #rightZone {
+  flex: 1 1 350px;
+  min-width: 300px;
+  text-align: center;
+}
+
+#controls {
+  margin-bottom: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+#controls input, button {
+  padding: 10px 18px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+
+button {
+  background: #ffd55e;
+  border: 2px solid #333;
+  cursor: pointer;
+}
+button:active { transform: scale(0.95); }
+
+#cake {
+  width: 100%;
+  max-width: 320px;
+  height: 320px;
+  background: #f0d4a3;
+  border-radius: 50%;
+  margin: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.candle {
+  width: 22%;
+  max-width: 60px;
+  height: 70px;
+  background: #ff9;
+  border: 2px solid #333;
+  border-radius: 6px;
+  margin: 4px;
+  position: relative;
+  font-weight: bold;
+  font-size: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.flame {
+  width: 12px;
+  height: 18px;
+  background: orange;
+  border-radius: 50% 50% 40% 40%;
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.off {
+  background: #ccc;
+  border-color: #777;
+}
+
+#wheelCanvas {
+  width: 100%;
+  max-width: 350px;
+  height: auto;
+  touch-action: none;
+  border: 2px solid #000;
+  border-radius: 50%;
+  margin-top: 10px;
+}
+
+/* Popup result box */
+#resultBox {
+  position: relative;         
+  display: inline-block;      
+  margin: 15px auto 0 auto;   
+  padding: 15px 25px;         
+  background: #ffe79c;
+  border: 2px solid #333;
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: bold;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  min-width: 120px;           
+  max-width: 220px;           
+  word-wrap: break-word;      
+}
+
+@media (max-width: 480px) {
+  .candle { font-size: 14px; height: 60px; }
+  #controls input, button { width: 100%; font-size: 15px; }
+}
+</style>
+</head>
+
+<body>
+
+<div id="pageContainer" style="width:100%; text-align:center;">
+  <h1 style="text-align:center; margin:5px 0 20px 0;">
+  Cake Candle Number Spinner
+</h1><br>
+
+  <div id="mainContainer" style="display:flex; gap:20px; flex-wrap:wrap; justify-content:center; text-align:center;">
+    <div id="leftZone">
+      <div id="controls">
+        <input id="candleInput" type="number" placeholder="Enter number of candles">
+        <button id="startBtn">Start</button>
+        <button id="resetBtn">Reset</button>
+        <button id="spinButton">Spin</button>
+      </div><br>
+
+      <h3>Cake Candles</h3>
+      <div id="cake"></div>
+    </div>
+
+    <div id="rightZone"><br><br><br>
+      <h3>Spin Wheel</h3>
+      <canvas id="wheelCanvas" width="350" height="350"></canvas>
+
+      <button id="removeBtn" style="margin-top:15px;">Remove Selected No</button>
+    </div>
+  </div>
+
+  <div id="resultBox"></div>
+</div>
+
+
+<script>
+let numbers = [];
+let originalNumbers = [];
+let spinning = false;
+let angle = 0;
+let spinVelocity = 0;
+let selectedNumber = null;
+let highlightIndex = null;
+
+const canvas = document.getElementById("wheelCanvas");
+const ctx = canvas.getContext("2d");
+const cake = document.getElementById("cake");
+const resultBox = document.getElementById("resultBox");
+
+// Start
+document.getElementById("startBtn").onclick = () => {
+  const N = Number(document.getElementById("candleInput").value);
+  if (N < 1) return alert("Enter a valid number!");
+
+  numbers = Array.from({length: N}, (_, i) => i + 1);
+  originalNumbers = [...numbers];
+  highlightIndex = null;
+
+  generateCandles(N);
+  drawWheel();
+};
+
+// Reset
+document.getElementById("resetBtn").onclick = () => {
+  if (originalNumbers.length === 0) return;
+  numbers = [...originalNumbers];
+  generateCandles(numbers.length);
+  drawWheel();
+  hideResult();
+  selectedNumber = null;
+  highlightIndex = null;
+};
+
+// Generate Candles
+function generateCandles(N) {
+  cake.innerHTML = "";
+  for (let i = 1; i <= N; i++) {
+    const c = document.createElement("div");
+    c.className = "candle";
+    c.id = "candle-" + i;
+
+    const flame = document.createElement("div");
+    flame.className = "flame";
+    flame.id = "flame-" + i;
+
+    c.innerText = i;
+    c.appendChild(flame);
+    cake.appendChild(c);
+  }
+}
+
+// Draw Wheel + STATIONARY POINTER with Highlight Glow
+function drawWheel() {
+  const total = numbers.length;
+  const arc = (2 * Math.PI) / total;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < total; i++) {
+    const startAngle = angle + i * arc;
+    const endAngle = startAngle + arc;
+
+    // Highlight slice under pointer
+    if (i === highlightIndex) {
+      ctx.fillStyle = "#ffdd88"; 
+      ctx.beginPath();
+      ctx.moveTo(175, 175);
+      ctx.arc(175, 175, 175, startAngle, endAngle); // slightly bigger
+      ctx.closePath();
+      ctx.fill();
+
+      // glowing outline
+      ctx.save();
+      ctx.strokeStyle = "#ff4444";
+      ctx.lineWidth = 4;
+      ctx.shadowColor = "#ff4444";
+      ctx.shadowBlur = 15;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = i % 2 === 0 ? "#ffeb99" : "#ffd55e";
+      ctx.beginPath();
+      ctx.moveTo(175, 175);
+      ctx.arc(175, 175, 170, startAngle, endAngle);
+      ctx.closePath();
+      ctx.fill();
+
+      // regular outline
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Text
+    ctx.save();
+    ctx.translate(175, 175);
+    ctx.rotate(startAngle + arc / 2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = (i === highlightIndex) ? "#ff4444" : "#000"; // selected number in red
+    ctx.font = "20px Arial";
+    ctx.fillText(numbers[i], 150, 10);
+    ctx.restore();
+  }
+
+  // ---- STATIONARY POINTER (shorter) with glow ----
+  ctx.save();
+  ctx.translate(175, 175); // center
+
+  ctx.fillStyle = "#ff4444";
+  ctx.shadowColor = "#ff4444";
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);       // base at center
+  ctx.lineTo(-8, -120);   // left
+  ctx.lineTo(0, -140);    // tip outward
+  ctx.lineTo(8, -120);    // right
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// Spin
+document.getElementById("spinButton").onclick = () => {
+  if (spinning) return;
+  if (numbers.length === 0) return alert("No numbers left!");
+
+  spinVelocity = Math.random() * 0.25 + 0.35;
+  spinning = true;
+  hideResult();
+  highlightIndex = null;
+  animateSpin();
+};
+
+function animateSpin() {
+  if (!spinning) return;
+
+  angle += spinVelocity;
+  angle %= 2 * Math.PI;
+
+  drawWheel();
+  spinVelocity *= 0.985;
+
+  if (spinVelocity < 0.002) {
+    spinning = false;
+    stopWheel();
+    return;
+  }
+
+  requestAnimationFrame(animateSpin);
+}
+
+// Correctly select number under stationary pointer
+function stopWheel() {
+  const total = numbers.length;
+  const arc = (2 * Math.PI) / total;
+
+  let pointerAngle = (Math.PI * 1.5 - angle) % (2 * Math.PI);
+  if (pointerAngle < 0) pointerAngle += 2 * Math.PI;
+
+  let index = Math.floor(pointerAngle / arc) % numbers.length;
+
+  selectedNumber = numbers[index];
+  highlightIndex = index; // Highlight this slice
+  drawWheel();
+  showResult(selectedNumber);
+}
+
+// Remove selected number
+document.getElementById("removeBtn").onclick = () => {
+  if (!selectedNumber) return alert("Spin first!");
+
+  const flame = document.getElementById("flame-" + selectedNumber);
+  if (flame) flame.remove();
+
+  const candle = document.getElementById("candle-" + selectedNumber);
+  if (candle) candle.classList.add("off");
+
+  const idx = numbers.indexOf(selectedNumber);
+  if (idx !== -1) numbers.splice(idx, 1);
+
+  selectedNumber = null;
+  highlightIndex = null;
+  drawWheel();
+};
+
+// Popup result
+function showResult(num) {
+  resultBox.innerText = "Selected Number: " + num;
+  resultBox.style.display = "block";
+  setTimeout(() => resultBox.style.opacity = 1, 50);
+}
+
+function hideResult() {
+  resultBox.style.opacity = 0;
+  setTimeout(() => resultBox.style.display = "none", 400);
+}
+</script>
+
+</body>
+</html>
